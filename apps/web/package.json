@@ -1,0 +1,27 @@
+{
+    "name":  "@tobzshop/web",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "scripts":  {
+                    "dev":  "vite",
+                    "build":  "vite build",
+                    "preview":  "vite preview",
+                    "lint":  "eslint src --ext .js,.jsx",
+                    "typecheck":  "echo \"web is JavaScript (no typecheck)\""
+                },
+    "dependencies":  {
+                         "@chakra-ui/react":  "^3.36.1",
+                         "@emotion/react":  "^11.14.0",
+                         "lucide-react":  "^0.511.0",
+                         "react":  "^19.2.8",
+                         "react-dom":  "^19.2.8",
+                         "react-router-dom":  "^7.13.0",
+                         "socket.io-client":  "^4.8.1"
+                     },
+    "devDependencies":  {
+                            "@vitejs/plugin-react":  "^6.0.5",
+                            "sass":  "^1.97.3",
+                            "vite":  "^8.2.1"
+                        }
+}

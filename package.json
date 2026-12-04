@@ -1,45 +1,32 @@
 {
-  "name": "1shopapp",
+  "name": "tobzshop",
+  "version": "1.0.0",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
+  "description": "tobzshop — production-grade commerce storefront, checkout engine and operating system",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "dev:backend": "cd backend && npm start",
-    "dev:all": "concurrently \"npm run dev\" \"npm run dev:backend\"",
-    "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "@chakra-ui/icons": "^2.2.4",
-    "@chakra-ui/react": "^3.31.0",
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
-    "@fontsource/inter": "^5.2.8",
-    "@mui/material": "^7.3.7",
-    "@react-oauth/google": "^0.13.5",
-    "@supabase/supabase-js": "^2.90.1",
-    "antd": "^6.2.0",
-    "framer-motion": "^12.26.2",
-    "js-cookie": "^3.0.5",
-    "lucide-react": "^0.562.0",
-    "papaparse": "^5.5.4",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-router-dom": "^7.13.0",
-    "recharts": "^3.10.1",
-    "yup": "^1.7.1"
+    "dev": "concurrently -n api,web -c cyan,blue \"npm run start:dev -w @tobzshop/api\" \"npm run dev -w @tobzshop/web\"",
+    "dev:api": "npm run start:dev -w @tobzshop/api",
+    "dev:web": "npm run dev -w @tobzshop/web",
+    "build": "npm run build -w @tobzshop/api && npm run build -w @tobzshop/web",
+    "build:api": "npm run build -w @tobzshop/api",
+    "build:web": "npm run build -w @tobzshop/web",
+    "lint": "npm run lint -w @tobzshop/api && npm run lint -w @tobzshop/web",
+    "typecheck": "npm run typecheck -w @tobzshop/api && npm run typecheck -w @tobzshop/web",
+    "test": "npm run test -w @tobzshop/api",
+    "test:e2e": "npm run test:e2e -w @tobzshop/api",
+    "migration:run": "npm run migration:run -w @tobzshop/api",
+    "migration:revert": "npm run migration:revert -w @tobzshop/api",
+    "seed": "npm run seed -w @tobzshop/api",
+    "docker:infra": "docker compose up -d postgres redis",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@vitejs/plugin-react": "^5.1.1",
-    "concurrently": "^8.2.0",
-    "eslint": "^9.39.1",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.4.24",
-    "globals": "^16.5.0",
-    "sass": "^1.97.3",
-    "vite": "^7.2.4"
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

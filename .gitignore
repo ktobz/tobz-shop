@@ -7,10 +7,24 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies
 node_modules
+.pnp
+.pnp.js
+
+# Builds
 dist
 dist-ssr
-*.local
+build
+coverage
+*.tsbuildinfo
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/database.sqlite
 
 # Editor directories and files
 .vscode/*
@@ -25,3 +39,15 @@ dist-ssr
 
 # Local Netlify folder
 .netlify
+
+# Local data / uploads
+apps/api/uploads
+apps/api/storage
+tmp
+
+# Local verification / data artifacts (never deploy or commit)
+screenshots/
+*.sqlite
+apps/api/storage/
+apps/web/.env
+*.tsbuildinfo
