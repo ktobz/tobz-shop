@@ -118,6 +118,7 @@ export default function AuthPage({ mode = 'login' }) {
 
   const next = params.get('next') || '/';
   const token = params.get('token') ?? '';
+  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
   useEffect(() => {
     if (mode !== 'verify') return;
@@ -225,7 +226,7 @@ export default function AuthPage({ mode = 'login' }) {
             </div>
           ) : (
             <>
-              {mode === 'login' || mode === 'signup' ? (
+              {(mode === 'login' || mode === 'signup') && googleConfigured ? (
                 <>
                   <GoogleAuth onCredential={onGoogle} />
                   <div className="auth-divider">or continue with email</div>
@@ -330,25 +331,8 @@ export default function AuthPage({ mode = 'login' }) {
         </div>
       </div>
 
-      <aside className="auth-aside">
-        <div className="row between">
-          <BrandMark light />
-          <span className="auth-badge">Members save more</span>
-        </div>
-        <div>
-          <p className="quote">
-            “Fewer, better things — <span>chosen with intention.</span>”
-          </p>
-          <div className="auth-badges" style={{ marginTop: 24 }}>
-            <span className="auth-badge">Free shipping over $75</span>
-            <span className="auth-badge">30-day returns</span>
-            <span className="auth-badge">2-year warranty</span>
-          </div>
-        </div>
-        <div className="tiny" style={{ color: '#7d97ae' }}>
-          Secure by design · JWT access + rotating refresh · GDPR ready
-        </div>
-      </aside>
+
     </div>
   );
 }
+

@@ -7,14 +7,14 @@
 #
 # Exact settings:
 #   Base directory:  apps/web
-#   Build command:   npm ci --no-audit --no-fund && npm run build
+#   Build command:   npm ci --workspaces=false --no-audit --no-fund && npm run build
 #   Publish dir:     dist
 #   Node version:    22
 #   Plugins:         none required
 
 [build]
   base = "apps/web"
-  command = "npm ci --no-audit --no-fund && npm run build"
+  command = "npm ci --workspaces=false --no-audit --no-fund && npm run build"
   publish = "dist"
 
 [build.environment]
@@ -47,3 +47,4 @@
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
