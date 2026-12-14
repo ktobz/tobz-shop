@@ -17,7 +17,7 @@ export default function Wishlist() {
       return;
     }
     WishlistApi.list()
-      .then((data) => setItems(data ?? []))
+      .then((data) => setItems(Array.isArray(data) ? data : []))
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, [user]);
@@ -61,3 +61,4 @@ export default function Wishlist() {
     </div>
   );
 }
+

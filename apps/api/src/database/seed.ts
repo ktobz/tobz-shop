@@ -271,8 +271,18 @@ const PRODUCTS: ProductSeed[] = [
 
 async function seed(): Promise<void> {
   await dataSource.initialize();
+  await dataSource.runMigrations();
   if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
     throw new Error('Refusing to seed in production without SEED_ALLOW_PRODUCTION=true');
+  }
+  if (process.env.SEED_SKIP_IF_DATA === 'true') {
+    const rows = await dataSource.query('SELECT COUNT(*)::int AS count FROM users');
+    if (Number(rows?.[0]?.count ?? 0) > 0) {
+      // eslint-disable-next-line no-console
+      console.log('Seed skipped: production data already exists.');
+      await dataSource.destroy();
+      return;
+    }
   }
 
   const tables = [

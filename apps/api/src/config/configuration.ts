@@ -70,10 +70,11 @@ const bool = (value: string | undefined, fallback: boolean): boolean => {
 
 export default (): AppConfig => {
   const nodeEnv = (process.env.NODE_ENV as NodeEnv) ?? 'development';
+  const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
   return {
     nodeEnv,
     port: int(process.env.PORT, 4000),
-    frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+    frontendUrl,
     corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:8080')
       .split(',')
       .map((origin) => origin.trim())
@@ -109,7 +110,7 @@ export default (): AppConfig => {
       clientId: process.env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
       callbackUrl:
-        process.env.GOOGLE_CALLBACK_URL ?? 'http://localhost:4000/api/auth/google/callback',
+        process.env.GOOGLE_CALLBACK_URL ?? `${frontendUrl}/api/auth/google/callback`,
     },
     stripe: {
       secretKey: process.env.STRIPE_SECRET_KEY ?? '',

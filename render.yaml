@@ -1,0 +1,80 @@
+# tobzshop backend — Render Blueprint
+#
+# Deploy from Render Dashboard → New → Blueprint → select this repository.
+# The API is intentionally hosted on Render (not Netlify) because it needs a
+# persistent NestJS process, PostgreSQL, Redis, BullMQ workers and WebSockets.
+# Netlify hosts the storefront and proxies /api/* to this service.
+
+databases:
+  - name: tobzshop-db
+    plan: free
+    databaseName: tobzshop
+    user: tobzshop
+
+services:
+  - type: redis
+    name: tobzshop-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: tobzshop-api
+    runtime: docker
+    plan: free
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    dockerCommand: sh -c "node dist/database/seed.js && node dist/main.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tobzshop-db
+          property: connectionString
+      - key: DB_SSL
+        value: true
+      - key: DB_MIGRATIONS_RUN
+        value: true
+      - key: SEED_ALLOW_PRODUCTION
+        value: true
+      - key: SEED_SKIP_IF_DATA
+        value: true
+      - key: REDIS_HOST
+        fromService:
+          type: redis
+          name: tobzshop-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: redis
+          name: tobzshop-redis
+          property: port
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        value: https://tobz-shopapp.netlify.app
+      - key: CORS_ORIGINS
+        value: https://tobz-shopapp.netlify.app
+      - key: COOKIE_SECURE
+        value: true
+      - key: GOOGLE_CALLBACK_URL
+        value: https://tobz-shopapp.netlify.app/api/auth/google/callback
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET
+        sync: false
+

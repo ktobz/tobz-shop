@@ -140,10 +140,14 @@ export default function Home() {
         CatalogApi.list({ sort: 'popular', limit: 8 }),
       ]);
       if (!active) return;
-      setCategories(categoryResult.status === 'fulfilled' ? categoryResult.value : demoCategories);
-      setFeatured(featuredResult.status === 'fulfilled' ? featuredResult.value.items : demoProducts.slice(0, 4));
-      setDeals(dealsResult.status === 'fulfilled' ? dealsResult.value.items : demoProducts.filter((item) => item.onSale).slice(0, 4));
-      setBest(bestResult.status === 'fulfilled' ? bestResult.value.items : demoProducts);
+      const categoriesValue = categoryResult.status === 'fulfilled' ? categoryResult.value : null;
+      const featuredValue = featuredResult.status === 'fulfilled' ? featuredResult.value : null;
+      const dealsValue = dealsResult.status === 'fulfilled' ? dealsResult.value : null;
+      const bestValue = bestResult.status === 'fulfilled' ? bestResult.value : null;
+      setCategories(Array.isArray(categoriesValue) && categoriesValue.length ? categoriesValue : demoCategories);
+      setFeatured(featuredValue?.items?.length ? featuredValue.items : demoProducts.slice(0, 4));
+      setDeals(dealsValue?.items?.length ? dealsValue.items : demoProducts.filter((item) => item.onSale).slice(0, 4));
+      setBest(bestValue?.items?.length ? bestValue.items : demoProducts);
       setLoading(false);
     }
     load();
@@ -480,6 +484,7 @@ export default function Home() {
     </div>
   );
 }
+
 
 
 

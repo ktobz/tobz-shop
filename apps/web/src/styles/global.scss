@@ -3792,3 +3792,6 @@ body { -webkit-tap-highlight-color: transparent; }
   .auth-page { padding: 18px 12px; align-items: flex-start; }
   .auth-card { padding: 24px 20px; border-radius: 20px; }
 }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.google-btn .google-g { font-family: var(--font-head); }

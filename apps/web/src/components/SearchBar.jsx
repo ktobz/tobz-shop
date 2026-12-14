@@ -28,7 +28,7 @@ export default function SearchBar({ compact = false }) {
 
   useEffect(() => {
     CatalogApi.popular()
-      .then((data) => setPopular(data?.popular ?? []))
+      .then((data) => setPopular(Array.isArray(data?.popular) ? data.popular : []))
       .catch(() => setPopular([]));
   }, []);
 
@@ -248,3 +248,4 @@ export default function SearchBar({ compact = false }) {
     </div>
   );
 }
+

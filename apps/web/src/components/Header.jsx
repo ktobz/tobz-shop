@@ -39,7 +39,7 @@ export default function Header() {
 
   useEffect(() => {
     CatalogApi.categories()
-      .then((data) => setCategories(data ?? []))
+      .then((data) => setCategories(Array.isArray(data) ? data : []))
       .catch(() => setCategories([]));
   }, []);
 
@@ -266,3 +266,4 @@ export default function Header() {
     </>
   );
 }
+

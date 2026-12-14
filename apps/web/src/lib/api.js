@@ -99,8 +99,16 @@ async function doFetch(path, { method = 'GET', body, headers = {}, signal, csrf 
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
+  const contentType = response.headers.get('content-type') ?? '';
   const payload = text ? safeJson(text) : null;
   if (!response.ok) throw parseError(payload, response.status);
+  if (text && /text\/html/i.test(contentType)) {
+    throw new ApiError(
+      'The API is not connected. Start the backend or enable the Netlify /api proxy.',
+      502,
+      'API_OFFLINE',
+    );
+  }
   return payload;
 }
 

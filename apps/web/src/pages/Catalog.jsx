@@ -76,7 +76,7 @@ export default function Catalog() {
 
   useEffect(() => {
     CatalogApi.categories()
-      .then((items) => setCategories(items ?? []))
+      .then((items) => setCategories(Array.isArray(items) ? items : demoCategories))
       .catch(() => setCategories(demoCategories));
   }, []);
 
@@ -474,3 +474,4 @@ export default function Catalog() {
     </div>
   );
 }
+

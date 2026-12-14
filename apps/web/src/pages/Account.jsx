@@ -57,10 +57,10 @@ export default function Account() {
       phone: user.phone ?? '',
     });
     OrdersApi.mine({ limit: 20 })
-      .then((data) => setOrders(data?.items ?? []))
+      .then((data) => setOrders(Array.isArray(data?.items) ? data.items : []))
       .catch(() => setOrders([]));
     UsersApi.addresses()
-      .then((data) => setAddresses(data ?? []))
+      .then((data) => setAddresses(Array.isArray(data) ? data : []))
       .catch(() => setAddresses([]));
   }, [user]);
 
@@ -340,3 +340,5 @@ export default function Account() {
     </div>
   );
 }
+
+

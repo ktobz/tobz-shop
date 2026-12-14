@@ -21,7 +21,8 @@
                     "migration:run":  "npm run typeorm -- migration:run",
                     "migration:revert":  "npm run typeorm -- migration:revert",
                     "migration:generate":  "npm run typeorm -- migration:generate",
-                    "seed":  "ts-node --transpile-only src/database/seed.ts"
+                    "seed":  "ts-node --transpile-only src/database/seed.ts",
+                    "seed:prod":  "node dist/database/seed.js"
                 },
     "dependencies":  {
                          "@nestjs/bullmq":  "^11.0.3",

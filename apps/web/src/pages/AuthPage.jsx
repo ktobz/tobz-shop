@@ -1,62 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { AuthApi } from '../lib/api';
-
-function GoogleAuth({ onCredential }) {
-  const ref = useRef(null);
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-
-  useEffect(() => {
-    if (!clientId) return undefined;
-    const init = () => {
-      if (!window.google?.accounts?.id || !ref.current) return;
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (response) => onCredential(response.credential),
-      });
-      window.google.accounts.id.renderButton(ref.current, {
-        theme: 'outline',
-        size: 'large',
-        width: 380,
-        text: 'continue_with',
-        shape: 'pill',
-      });
-    };
-    const existing = document.getElementById('google-gsi');
-    if (existing) {
-      init();
-      return undefined;
-    }
-    const script = document.createElement('script');
-    script.id = 'google-gsi';
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = init;
-    document.body.appendChild(script);
-    return undefined;
-  }, [clientId, onCredential]);
-
-  if (!clientId) {
-    return (
-      <button type="button" className="google-btn" disabled title="Set VITE_GOOGLE_CLIENT_ID to enable">
-        <span style={{ fontWeight: 800, color: '#1D4ED8' }}>G</span> Continue with Google
-        <span className="tiny muted">(not configured)</span>
-      </button>
-    );
-  }
-  return <div ref={ref} style={{ display: 'flex', justifyContent: 'center' }} />;
-}
+import { API_BASE, AuthApi } from '../lib/api';
 
 const COPY = {
   login: {
     eyebrow: 'Welcome back',
     title: 'Sign in to tobzshop',
-    lede: 'Faster checkout, order tracking and your wishlist — exactly where you left it.',
+    lede: 'Faster checkout, order tracking and your wishlist - exactly where you left it.',
     cta: 'Sign in',
     footer: (
       <>
@@ -102,7 +56,7 @@ export default function AuthPage({ mode = 'login' }) {
   const copy = COPY[mode] ?? COPY.login;
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { login, register, loginWithGoogle } = useAuth();
+  const { login, register } = useAuth();
   const { toast } = useToast();
   const [form, setForm] = useState({
     email: '',
@@ -112,13 +66,13 @@ export default function AuthPage({ mode = 'login' }) {
     lastName: '',
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(() => params.get('error') ?? null);
   const [devToken, setDevToken] = useState(null);
   const [verifyState, setVerifyState] = useState(mode === 'verify' ? 'verifying' : 'idle');
 
   const next = params.get('next') || '/';
   const token = params.get('token') ?? '';
-  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  const [checkingGoogle, setCheckingGoogle] = useState(false);
 
   useEffect(() => {
     if (mode !== 'verify') return;
@@ -184,18 +138,28 @@ export default function AuthPage({ mode = 'login' }) {
     }
   };
 
-  const onGoogle = useCallback(
-    async (credential) => {
-      try {
-        await loginWithGoogle(credential);
-        toast({ title: 'Signed in with Google', status: 'success' });
-        navigate(next, { replace: true });
-      } catch (err) {
-        toast({ title: 'Google sign-in failed', description: err.message, status: 'error' });
+  const startGoogle = async () => {
+    setError(null);
+    setCheckingGoogle(true);
+    try {
+      const response = await fetch(`${API_BASE}/health`, { credentials: 'include' });
+      const contentType = response.headers.get('content-type') ?? '';
+      const payload = contentType.includes('json') ? await response.json() : null;
+      if (!response.ok || !payload?.service) {
+        throw new Error('API backend is not connected');
       }
-    },
-    [loginWithGoogle, navigate, next, toast],
-  );
+      sessionStorage.setItem('tobz:auth-next', next);
+      window.location.assign(`${API_BASE}/auth/google`);
+    } catch {
+      toast({
+        title: 'Google sign-in unavailable',
+        description: 'Connect the API backend, then try again.',
+        status: 'warning',
+      });
+    } finally {
+      setCheckingGoogle(false);
+    }
+  };
 
   return (
     <div className="auth-page">
@@ -209,7 +173,7 @@ export default function AuthPage({ mode = 'login' }) {
           {mode === 'verify' ? (
             <div style={{ marginTop: 10 }}>
               {verifyState === 'verifying' ? (
-                <p className="muted">Verifying…</p>
+                <p className="muted">Verifying...</p>
               ) : verifyState === 'success' ? (
                 <div className="pill" style={{ background: 'var(--green-050)', color: 'var(--green)', borderColor: 'rgba(21,128,61,.2)' }}>
                   <CheckCircle2 size={16} /> Your email is verified.
@@ -226,9 +190,17 @@ export default function AuthPage({ mode = 'login' }) {
             </div>
           ) : (
             <>
-              {(mode === 'login' || mode === 'signup') && googleConfigured ? (
+              {mode === 'login' || mode === 'signup' ? (
                 <>
-                  <GoogleAuth onCredential={onGoogle} />
+                  <button
+                    type="button"
+                    className="google-btn"
+                    onClick={startGoogle}
+                    disabled={checkingGoogle}
+                  >
+                    <span style={{ fontWeight: 800, color: '#1D4ED8', fontSize: 16 }}>G</span>
+                    {checkingGoogle ? 'Connecting…' : 'Continue with Google'}
+                  </button>
                   <div className="auth-divider">or continue with email</div>
                 </>
               ) : null}
@@ -309,7 +281,7 @@ export default function AuthPage({ mode = 'login' }) {
                 {error ? <p className="error-text" style={{ marginTop: 12 }}>{error}</p> : null}
 
                 <button className="btn btn-primary btn-block btn-lg" type="submit" style={{ marginTop: 16 }} disabled={busy}>
-                  {busy ? 'Please wait…' : copy.cta} {!busy ? <ArrowRight size={16} /> : null}
+                  {busy ? 'Please wait...' : copy.cta} {!busy ? <ArrowRight size={16} /> : null}
                 </button>
               </form>
 
@@ -335,4 +307,5 @@ export default function AuthPage({ mode = 'login' }) {
     </div>
   );
 }
+
 

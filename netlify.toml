@@ -1,26 +1,31 @@
 # tobzshop storefront — Netlify deployment
 #
-# Netlify builds ONLY the web workspace from apps/web, using its own lockfile.
-# The NestJS API (apps/api) is deployed separately (Render / Railway / Fly / AWS).
-# Set VITE_API_URL in Netlify → Site configuration → Environment variables:
-#   VITE_API_URL = https://<your-api-domain>/api
+# Builds ONLY the web workspace. The NestJS API is hosted separately
+# (Render blueprint in render.yaml) and reached through the Netlify Edge proxy
+# at /api/*. Required Netlify env:
+#   API_ORIGIN=https://<api-host>          (no trailing /api)
+# Optional auth:
+#   VITE_GOOGLE_CLIENT_ID=<google-client-id>
 #
-# Exact settings:
-#   Base directory:  apps/web
-#   Build command:   npm ci --workspaces=false --no-audit --no-fund && npm run build
-#   Publish dir:     dist
-#   Node version:    22
-#   Plugins:         none required
+# Netlify → Site configuration → Build & deploy:
+#   Base directory:   (repository root)
+#   Build command:    npm --prefix apps/web ci --workspaces=false --no-audit --no-fund && npm --prefix apps/web run build
+#   Publish directory: apps/web/dist
+#   Node version:     22.17.0
+#   Plugins:          none
 
 [build]
-  base = "apps/web"
-  command = "npm ci --workspaces=false --no-audit --no-fund && npm run build"
-  publish = "dist"
+  command = "npm --prefix apps/web ci --workspaces=false --no-audit --no-fund && npm --prefix apps/web run build"
+  publish = "apps/web/dist"
 
 [build.environment]
   NODE_VERSION = "22.17.0"
   NPM_FLAGS = "--no-audit --no-fund --prefer-offline"
   CI = "true"
+
+# /api/* is intercepted by netlify/edge-functions/api-proxy.ts.
+# Until API_ORIGIN is set it returns JSON 503, so the SPA never receives HTML
+# for API calls and the homepage can fall back to preview data.
 
 # SPA routing
 [[redirects]]

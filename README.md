@@ -84,36 +84,111 @@ docker compose up --build   # api + web + postgres + redis
 docker compose up -d postgres redis   # infra only
 ```
 
-## Netlify deployment (storefront only)
+## Production topology
 
-The NestJS API is deployed separately (Render / Railway / Fly / AWS). Netlify builds
-**only** `apps/web`, using its own lockfile, so the API's native dependencies are never
-installed during a frontend deploy.
+| Layer | Host | Why |
+| --- | --- | --- |
+| Storefront | **Netlify** | Static Vite SPA, immutable CDN assets |
+| API | **Render** (blueprint in `render.yaml`) | Long-lived NestJS process |
+| PostgreSQL | Render managed Postgres | ACID checkout, row locks |
+| Redis | Render Redis | BullMQ workers, cache, pub/sub |
+
+Netlify is intentionally **not** hosting the API. Netlify Functions are short-lived
+(10–26s), have no persistent disk, no WebSockets and no long-running BullMQ workers.
+This backend needs a persistent process, PostgreSQL row locks, Redis queues and
+Socket.IO, so it belongs on a container host. The Netlify storefront proxies `/api/*`
+to Render so browser cookies stay first-party.
+
+### 1. Backend on Render
+
+1. Render Dashboard → **New → Blueprint** → select this repository.
+2. Render reads `render.yaml`: API Docker service + Postgres + Redis.
+3. Add the secret env vars Render asks for (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `STRIPE_*`, `PAYSTACK_*`). JWT secrets and DB/Redis URLs are generated/linked.
+4. Wait for `/api/health` to report `ok`, then copy the API URL
+   (for example `https://tobzshop-api.onrender.com`).
+
+The container runs migrations and seeds demo data on first boot; later boots detect
+existing data (`SEED_SKIP_IF_DATA=true`) and never wipe it.
+
+### 2. Connect Netlify to the API (Edge proxy)
+
+`netlify/edge-functions/api-proxy.ts` intercepts `/api/*` on Netlify, forwards the
+request to `API_ORIGIN` with the same path, query, headers, body, cookies and
+`Set-Cookie` response headers. The browser only ever talks to the Netlify origin, so
+session cookies stay first-party.
+
+In **Netlify → Site configuration → Environment variables** set:
+
+```
+API_ORIGIN=https://tobzshop-api.onrender.com
+```
+
+Use the API host only (no trailing `/api`). Then redeploy. Check:
+
+```
+https://tobz-shopapp.netlify.app/api/health
+```
+
+Until `API_ORIGIN` is set the edge function returns JSON `503 API_ORIGIN_MISSING`,
+which is why the live homepage shows preview data and Google shows a “connect the API”
+notice. `VITE_API_URL` stays at its default `/api`.
+
+> Netlify itself cannot run this NestJS + PostgreSQL + Redis + BullMQ + Socket.IO
+> backend persistently. The Edge proxy makes Netlify the API entry point while the
+> runtime lives on Render. A Netlify-only build would require a reduced serverless
+> API with no queues, WebSockets or background workers.
+
+### 3. Netlify build settings (exact)
 
 | Setting | Value |
 | --- | --- |
-| Base directory | `apps/web` |
-| Build command | `npm ci --no-audit --no-fund && npm run build` |
-| Publish directory | `dist` |
+| Base directory | repository root |
+| Build command | `npm --prefix apps/web ci --workspaces=false --no-audit --no-fund && npm --prefix apps/web run build` |
+| Publish directory | `apps/web/dist` |
 | Node version | `22.17.0` |
+| Edge functions | `netlify/edge-functions` |
 | Plugins | none |
 
-Set `VITE_API_URL` in **Netlify → Site configuration → Environment variables**:
+The Edge function path is auto-detected at the repo root. `--prefix apps/web` +
+`--workspaces=false` installs only the frontend lockfile (230 packages), never Nest,
+TypeORM, sharp, PDFKit or BullMQ. No tests/lint/typecheck run during deploy. Assets are
+hashed and cached for a year; HTML is always revalidated.
 
-```
-VITE_API_URL = https://<your-api-domain>/api
-```
+### 4. Google sign-in (server-side Authorization Code flow)
 
-`netlify.toml` already sets the base/command/publish path, SPA redirect, immutable
-cache headers for `/assets/*`, no-cache for `index.html`, security headers, and
-`NPM_FLAGS=--prefer-offline` for faster rebuilds. No tests/lint/typecheck run during
-the deploy build.
+Implemented end-to-end:
 
-**Why it is faster:** the web workspace installs 193 packages instead of the full API
-workspace (Nest, TypeORM, sharp, PDFKit, BullMQ), ~11s Vite build on this machine,
-0.8MB dist, and hashed assets are cached for a year. Product imagery is served from
-Unsplash's CDN at display-appropriate widths (`w=640/800/900`) with `auto=format`,
-so visual quality is preserved without shipping large originals.
+- `GET /api/auth/google` → sets a state cookie and redirects to Google.
+- `GET /api/auth/google/callback` → validates state, exchanges the code, reads the
+  `id_token` payload locally (no `verifyIdToken` network call), upserts the user, sets
+  HttpOnly access/refresh cookies, and redirects to `/auth/callback`.
+- The frontend button checks `/api/health`, then sends the browser to
+  `/api/auth/google`; `/auth/callback` refreshes the session and returns you home.
 
-Verify after deploy: home hero/products, catalog filters, PDP add-to-bag, cart,
-checkout (requires the API URL), login, and `/admin` realtime dashboard.
+Create the Google credentials once (they cannot be generated from code):
+
+1. Google Cloud Console → **APIs & Services → Credentials → Create OAuth client ID**
+   → **Web application**.
+2. **Authorized redirect URIs** — exact match, no trailing slash:
+   - `http://localhost:5173/api/auth/google/callback`
+   - `https://tobz-shopapp.netlify.app/api/auth/google/callback`
+3. On the API host set:
+   ```
+
+   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
+   GOOGLE_CALLBACK_URL=https://tobz-shopapp.netlify.app/api/auth/google/callback
+   ```
+4. Set Netlify `API_ORIGIN` (above) and redeploy both.
+
+The Google button is always visible; it only completes when `API_ORIGIN` points at a
+backend with the Google env vars configured.
+
+### 5. Verify live
+
+- `https://tobz-shopapp.netlify.app/` — hero carousel, fallback catalog, no error screen.
+- `/login` — single-column card, Google button.
+- `/api/health` — edge proxy JSON (503 until `API_ORIGIN`, then `status: ok`).
+- After `API_ORIGIN` is set: catalog, PDP, cart, checkout, tracking, `/admin`, Google.
+

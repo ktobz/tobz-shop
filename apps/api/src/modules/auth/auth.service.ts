@@ -35,6 +35,18 @@ import {
 } from './auth.dto';
 import { AuthResult, PublicUser, RequestContext } from './auth.types';
 
+interface GoogleIdentityPayload {
+  email?: string;
+  email_verified?: boolean;
+  sub?: string;
+  given_name?: string;
+  family_name?: string;
+  picture?: string;
+  aud?: string;
+  iss?: string;
+  exp?: number;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -139,22 +151,86 @@ export class AuthService {
     return result;
   }
 
+  googleAuthUrl(): { url: string; state: string } {
+    const clientId = this.config.get<string>('google.clientId');
+    const clientSecret = this.config.get<string>('google.clientSecret');
+    const callbackUrl = this.config.get<string>('google.callbackUrl');
+    if (!clientId || !clientSecret || !callbackUrl) {
+      throw new BadRequestException('Google sign-in is not configured');
+    }
+    const state = randomToken(24);
+    const client = new OAuth2Client(clientId, clientSecret, callbackUrl);
+    const url = client.generateAuthUrl({
+      access_type: 'offline',
+      scope: ['openid', 'email', 'profile'],
+      prompt: 'select_account',
+      include_granted_scopes: true,
+      state,
+    });
+    return { url, state };
+  }
+
+  async loginWithGoogleCode(code: string, ctx: RequestContext): Promise<AuthResult> {
+    const clientId = this.config.get<string>('google.clientId');
+    const clientSecret = this.config.get<string>('google.clientSecret');
+    const callbackUrl = this.config.get<string>('google.callbackUrl');
+    if (!clientId || !clientSecret) throw new BadRequestException('Google sign-in is not configured');
+
+    const client = new OAuth2Client(clientId, clientSecret, callbackUrl);
+    let idToken: string | undefined;
+    try {
+      const result = await client.getToken(code);
+      idToken = result.tokens.id_token ?? undefined;
+    } catch {
+      throw new UnauthorizedException('Google authorization code could not be exchanged');
+    }
+    if (!idToken) throw new UnauthorizedException('Google did not return an identity token');
+
+    let payload: GoogleIdentityPayload;
+    try {
+      payload = JSON.parse(
+        Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8'),
+      ) as GoogleIdentityPayload;
+    } catch {
+      throw new UnauthorizedException('Google identity token could not be read');
+    }
+    if (payload.aud !== clientId) {
+      throw new UnauthorizedException('Google token audience does not match this application');
+    }
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(String(payload.iss))) {
+      throw new UnauthorizedException('Google token issuer is invalid');
+    }
+    if (payload.exp && payload.exp * 1000 < Date.now()) {
+      throw new UnauthorizedException('Google token has expired');
+    }
+    return this.upsertGoogleUser(payload, ctx);
+  }
+
   async loginWithGoogle(dto: GoogleSignInDto, ctx: RequestContext): Promise<AuthResult> {
     const clientId = this.config.get<string>('google.clientId');
     if (!clientId) throw new BadRequestException('Google sign-in is not configured');
 
-    let payload: { email?: string; email_verified?: boolean; sub?: string; given_name?: string; family_name?: string; picture?: string } | undefined;
+    let payload: GoogleIdentityPayload | undefined;
     try {
       const ticket = await this.googleClient.verifyIdToken({
         idToken: dto.idToken,
         audience: clientId,
       });
-      payload = ticket.getPayload();
+      payload = ticket.getPayload() as GoogleIdentityPayload | undefined;
     } catch {
       throw new UnauthorizedException('Invalid Google token');
     }
-    if (!payload?.email || !payload.sub) throw new UnauthorizedException('Google account missing email');
+    if (!payload) throw new UnauthorizedException('Invalid Google token');
+    return this.upsertGoogleUser(payload, ctx);
+  }
 
+  private async upsertGoogleUser(
+    payload: GoogleIdentityPayload,
+    ctx: RequestContext,
+  ): Promise<AuthResult> {
+    if (!payload.email || !payload.sub) {
+      throw new UnauthorizedException('Google account missing email');
+    }
     const email = payload.email.toLowerCase();
     let user = await this.users.findOne({
       where: [{ googleId: payload.sub }, { email }],

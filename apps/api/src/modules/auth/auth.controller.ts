@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -28,6 +29,8 @@ import {
 import { ACCESS_COOKIE, REFRESH_COOKIE, clearAuthCookies, setAuthCookies } from './auth.cookies';
 import { AuthResult, RequestContext } from './auth.types';
 
+const GOOGLE_STATE_COOKIE = 'google_oauth_state';
+
 function contextOf(request: Request): RequestContext {
   return {
     ip: request.ip,
@@ -49,6 +52,72 @@ export class AuthController {
   @Get('csrf')
   csrfToken(@Res({ passthrough: true }) response: Response): { csrfToken: string } {
     return { csrfToken: this.csrf.issue(response) };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('google')
+  googleStart(@Res() response: Response): void {
+    const frontendUrl = this.config.get<string>('frontendUrl', 'http://localhost:5173');
+    try {
+      const { url, state } = this.auth.googleAuthUrl();
+      response.cookie(GOOGLE_STATE_COOKIE, state, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: this.config.get<boolean>('cookies.secure', false),
+        domain: this.config.get<string>('cookies.domain'),
+        path: '/api/auth',
+        maxAge: 10 * 60 * 1000,
+      });
+      response.redirect(url);
+    } catch (error) {
+      response.redirect(
+        `${frontendUrl}/login?error=${encodeURIComponent((error as Error).message)}`,
+      );
+    }
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('google/callback')
+  async googleCallback(
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') googleError: string | undefined,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const frontendUrl = this.config.get<string>('frontendUrl', 'http://localhost:5173');
+    const cookies = (request as Request & { cookies?: Record<string, string> }).cookies ?? {};
+    const expectedState = cookies[GOOGLE_STATE_COOKIE];
+    response.clearCookie(GOOGLE_STATE_COOKIE, {
+      path: '/api/auth',
+      domain: this.config.get<string>('cookies.domain'),
+      secure: this.config.get<boolean>('cookies.secure', false),
+      sameSite: 'lax',
+    });
+
+    const fail = (message: string): void => {
+      response.redirect(`${frontendUrl}/login?error=${encodeURIComponent(message)}`);
+    };
+
+    if (googleError) return fail('Google sign-in was cancelled');
+    if (!code) return fail('Google did not return an authorization code');
+    if (!state || !expectedState || state !== expectedState) {
+      return fail('Google sign-in state check failed. Please try again.');
+    }
+
+    try {
+      const result = await this.auth.loginWithGoogleCode(code, contextOf(request));
+      setAuthCookies(response, this.config, {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+        refreshExpiresAt: result.refreshExpiresAt,
+      });
+      response.redirect(`${frontendUrl}/auth/callback?status=success`);
+    } catch (error) {
+      fail((error as Error).message || 'Google sign-in failed');
+    }
   }
 
   @Public()

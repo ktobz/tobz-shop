@@ -17,6 +17,7 @@ const OrderTracking = lazy(() => import('./pages/OrderTracking'));
 const Returns = lazy(() => import('./pages/Returns'));
 const Account = lazy(() => import('./pages/Account'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 const InfoPage = lazy(() => import('./pages/InfoPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -87,6 +88,7 @@ export default function App() {
           <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />
           <Route path="/reset-password" element={<AuthPage mode="reset" />} />
           <Route path="/verify-email" element={<AuthPage mode="verify" />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/payment/mock" element={<PaymentMock />} />
 
           <Route
@@ -110,3 +112,4 @@ export default function App() {
     </>
   );
 }
+
