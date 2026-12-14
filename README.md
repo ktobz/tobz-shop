@@ -101,7 +101,8 @@ to Render so browser cookies stay first-party.
 
 ### 1. Backend on Render
 
-1. Render Dashboard → **New → Blueprint** → select this repository.
+1. [Deploy the backend blueprint on Render](https://render.com/deploy?repo=https://github.com/ktobz/tobz-shop)
+   (or Render Dashboard → **New → Blueprint** → select this repository).
 2. Render reads `render.yaml`: API Docker service + Postgres + Redis.
 3. Add the secret env vars Render asks for (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
    `STRIPE_*`, `PAYSTACK_*`). JWT secrets and DB/Redis URLs are generated/linked.
